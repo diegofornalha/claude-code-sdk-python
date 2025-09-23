@@ -1,143 +1,143 @@
-# Claude Code SDK for Python
+# Claude Code SDK para Python
 
-Python SDK for Claude Code. See the [Claude Code SDK documentation](https://docs.anthropic.com/en/docs/claude-code/sdk/sdk-python) for more information.
+SDK Python para Claude Code. Consulte a [documentação do Claude Code SDK](https://docs.anthropic.com/en/docs/claude-code/sdk/sdk-python) para mais informações.
 
-## Installation
+## Instalação
 
 ```bash
 pip install claude-code-sdk
 ```
 
-**Prerequisites:**
+**Pré-requisitos:**
 - Python 3.10+
 - Node.js 
 - Claude Code: `npm install -g @anthropic-ai/claude-code`
 
-## Quick Start
+## Início Rápido
 
 ```python
 import anyio
 from claude_code_sdk import query
 
 async def main():
-    async for message in query(prompt="What is 2 + 2?"):
+    async for message in query(prompt="Quanto é 2 + 2?"):
         print(message)
 
 anyio.run(main)
 ```
 
-## Basic Usage: query()
+## Uso Básico: query()
 
-`query()` is an async function for querying Claude Code. It returns an `AsyncIterator` of response messages. See [src/claude_code_sdk/query.py](src/claude_code_sdk/query.py).
+`query()` é uma função assíncrona para consultar o Claude Code. Ela retorna um `AsyncIterator` de mensagens de resposta. Veja [src/claude_code_sdk/query.py](src/claude_code_sdk/query.py).
 
 ```python
 from claude_code_sdk import query, ClaudeCodeOptions, AssistantMessage, TextBlock
 
-# Simple query
-async for message in query(prompt="Hello Claude"):
+# Consulta simples
+async for message in query(prompt="Olá Claude"):
     if isinstance(message, AssistantMessage):
         for block in message.content:
             if isinstance(block, TextBlock):
                 print(block.text)
 
-# With options
+# Com opções
 options = ClaudeCodeOptions(
-    system_prompt="You are a helpful assistant",
+    system_prompt="Você é um assistente útil",
     max_turns=1
 )
 
-async for message in query(prompt="Tell me a joke", options=options):
+async for message in query(prompt="Me conte uma piada", options=options):
     print(message)
 ```
 
-### Using Tools
+### Usando Ferramentas
 
 ```python
 options = ClaudeCodeOptions(
     allowed_tools=["Read", "Write", "Bash"],
-    permission_mode='acceptEdits'  # auto-accept file edits
+    permission_mode='acceptEdits'  # aceita automaticamente edições de arquivo
 )
 
 async for message in query(
-    prompt="Create a hello.py file", 
+    prompt="Crie um arquivo hello.py", 
     options=options
 ):
-    # Process tool use and results
+    # Processa uso de ferramentas e resultados
     pass
 ```
 
-### Working Directory
+### Diretório de Trabalho
 
 ```python
 from pathlib import Path
 
 options = ClaudeCodeOptions(
-    cwd="/path/to/project"  # or Path("/path/to/project")
+    cwd="/caminho/para/projeto"  # ou Path("/caminho/para/projeto")
 )
 ```
 
 ## ClaudeSDKClient
 
-`ClaudeSDKClient` supports bidirectional, interactive conversations with Claude
-Code. See [src/claude_code_sdk/client.py](src/claude_code_sdk/client.py).
+`ClaudeSDKClient` suporta conversas bidirecionais e interativas com o Claude
+Code. Veja [src/claude_code_sdk/client.py](src/claude_code_sdk/client.py).
 
-Unlike `query()`, `ClaudeSDKClient` additionally enables **custom tools** and **hooks**, both of which can be defined as Python functions.
+Diferentemente do `query()`, o `ClaudeSDKClient` permite adicionalmente **ferramentas personalizadas** e **hooks**, ambos podem ser definidos como funções Python.
 
-### Custom Tools (as In-Process SDK MCP Servers)
+### Ferramentas Personalizadas (como Servidores MCP SDK em Processo)
 
-A **custom tool** is a Python function that you can offer to Claude, for Claude to invoke as needed.
+Uma **ferramenta personalizada** é uma função Python que você pode oferecer ao Claude, para o Claude invocar conforme necessário.
 
-Custom tools are implemented in-process MCP servers that run directly within your Python application, eliminating the need for separate processes that regular MCP servers require.
+Ferramentas personalizadas são implementadas em servidores MCP em processo que executam diretamente dentro da sua aplicação Python, eliminando a necessidade de processos separados que servidores MCP regulares requerem.
 
-For an end-to-end example, see [MCP Calculator](examples/mcp_calculator.py).
+Para um exemplo completo, veja [MCP Calculator](examples/mcp_calculator.py).
 
-#### Creating a Simple Tool
+#### Criando uma Ferramenta Simples
 
 ```python
 from claude_code_sdk import tool, create_sdk_mcp_server, ClaudeCodeOptions, ClaudeSDKClient
 
-# Define a tool using the @tool decorator
-@tool("greet", "Greet a user", {"name": str})
+# Define uma ferramenta usando o decorador @tool
+@tool("greet", "Cumprimentar um usuário", {"name": str})
 async def greet_user(args):
     return {
         "content": [
-            {"type": "text", "text": f"Hello, {args['name']}!"}
+            {"type": "text", "text": f"Olá, {args['name']}!"}
         ]
     }
 
-# Create an SDK MCP server
+# Cria um servidor MCP SDK
 server = create_sdk_mcp_server(
-    name="my-tools",
+    name="minhas-ferramentas",
     version="1.0.0",
     tools=[greet_user]
 )
 
-# Use it with Claude
+# Use com Claude
 options = ClaudeCodeOptions(
     mcp_servers={"tools": server},
     allowed_tools=["mcp__tools__greet"]
 )
 
 async with ClaudeSDKClient(options=options) as client:
-    await client.query("Greet Alice")
+    await client.query("Cumprimente Alice")
 
-    # Extract and print response
+    # Extrai e imprime resposta
     async for msg in client.receive_response():
         print(msg)
 ```
 
-#### Benefits Over External MCP Servers
+#### Benefícios sobre Servidores MCP Externos
 
-- **No subprocess management** - Runs in the same process as your application
-- **Better performance** - No IPC overhead for tool calls
-- **Simpler deployment** - Single Python process instead of multiple
-- **Easier debugging** - All code runs in the same process
-- **Type safety** - Direct Python function calls with type hints
+- **Sem gerenciamento de subprocessos** - Executa no mesmo processo da sua aplicação
+- **Melhor performance** - Sem overhead de IPC para chamadas de ferramentas
+- **Deployment mais simples** - Processo Python único ao invés de múltiplos
+- **Debug mais fácil** - Todo código executa no mesmo processo
+- **Segurança de tipos** - Chamadas diretas de função Python com type hints
 
-#### Migration from External Servers
+#### Migração de Servidores Externos
 
 ```python
-# BEFORE: External MCP server (separate process)
+# ANTES: Servidor MCP externo (processo separado)
 options = ClaudeCodeOptions(
     mcp_servers={
         "calculator": {
@@ -148,8 +148,8 @@ options = ClaudeCodeOptions(
     }
 )
 
-# AFTER: SDK MCP server (in-process)
-from my_tools import add, subtract  # Your tool functions
+# DEPOIS: Servidor MCP SDK (em processo)
+from my_tools import add, subtract  # Suas funções de ferramenta
 
 calculator = create_sdk_mcp_server(
     name="calculator",
@@ -161,15 +161,15 @@ options = ClaudeCodeOptions(
 )
 ```
 
-#### Mixed Server Support
+#### Suporte a Servidores Mistos
 
-You can use both SDK and external MCP servers together:
+Você pode usar tanto servidores MCP SDK quanto externos juntos:
 
 ```python
 options = ClaudeCodeOptions(
     mcp_servers={
-        "internal": sdk_server,      # In-process SDK server
-        "external": {                # External subprocess server
+        "internal": sdk_server,      # Servidor SDK em processo
+        "external": {                # Servidor subprocesso externo
             "type": "stdio",
             "command": "external-server"
         }
@@ -179,11 +179,11 @@ options = ClaudeCodeOptions(
 
 ### Hooks
 
-A **hook** is a Python function that the Claude Code *application* (*not* Claude) invokes at specific points of the Claude agent loop. Hooks can provide deterministic processing and automated feedback for Claude. Read more in [Claude Code Hooks Reference](https://docs.anthropic.com/en/docs/claude-code/hooks).
+Um **hook** é uma função Python que a *aplicação* Claude Code (*não* o Claude) invoca em pontos específicos do loop do agente Claude. Hooks podem fornecer processamento determinístico e feedback automatizado para o Claude. Leia mais na [Referência de Hooks do Claude Code](https://docs.anthropic.com/en/docs/claude-code/hooks).
 
-For more examples, see examples/hooks.py.
+Para mais exemplos, veja examples/hooks.py.
 
-#### Example
+#### Exemplo
 
 ```python
 from claude_code_sdk import ClaudeCodeOptions, ClaudeSDKClient, HookMatcher
@@ -201,7 +201,7 @@ async def check_bash_command(input_data, tool_use_id, context):
                 "hookSpecificOutput": {
                     "hookEventName": "PreToolUse",
                     "permissionDecision": "deny",
-                    "permissionDecisionReason": f"Command contains invalid pattern: {pattern}",
+                    "permissionDecisionReason": f"Comando contém padrão inválido: {pattern}",
                 }
             }
     return {}
@@ -216,61 +216,61 @@ options = ClaudeCodeOptions(
 )
 
 async with ClaudeSDKClient(options=options) as client:
-    # Test 1: Command with forbidden pattern (will be blocked)
-    await client.query("Run the bash command: ./foo.sh --help")
+    # Teste 1: Comando com padrão proibido (será bloqueado)
+    await client.query("Execute o comando bash: ./foo.sh --help")
     async for msg in client.receive_response():
         print(msg)
 
     print("\n" + "=" * 50 + "\n")
 
-    # Test 2: Safe command that should work
-    await client.query("Run the bash command: echo 'Hello from hooks example!'")
+    # Teste 2: Comando seguro que deve funcionar
+    await client.query("Execute o comando bash: echo 'Olá do exemplo de hooks!'")
     async for msg in client.receive_response():
         print(msg)
 ```
 
 
-## Types
+## Tipos
 
-See [src/claude_code_sdk/types.py](src/claude_code_sdk/types.py) for complete type definitions:
-- `ClaudeCodeOptions` - Configuration options
-- `AssistantMessage`, `UserMessage`, `SystemMessage`, `ResultMessage` - Message types
-- `TextBlock`, `ToolUseBlock`, `ToolResultBlock` - Content blocks
+Veja [src/claude_code_sdk/types.py](src/claude_code_sdk/types.py) para definições completas de tipos:
+- `ClaudeCodeOptions` - Opções de configuração
+- `AssistantMessage`, `UserMessage`, `SystemMessage`, `ResultMessage` - Tipos de mensagem
+- `TextBlock`, `ToolUseBlock`, `ToolResultBlock` - Blocos de conteúdo
 
-## Error Handling
+## Tratamento de Erros
 
 ```python
 from claude_code_sdk import (
-    ClaudeSDKError,      # Base error
-    CLINotFoundError,    # Claude Code not installed
-    CLIConnectionError,  # Connection issues
-    ProcessError,        # Process failed
-    CLIJSONDecodeError,  # JSON parsing issues
+    ClaudeSDKError,      # Erro base
+    CLINotFoundError,    # Claude Code não instalado
+    CLIConnectionError,  # Problemas de conexão
+    ProcessError,        # Processo falhou
+    CLIJSONDecodeError,  # Problemas de parsing JSON
 )
 
 try:
-    async for message in query(prompt="Hello"):
+    async for message in query(prompt="Olá"):
         pass
 except CLINotFoundError:
-    print("Please install Claude Code")
+    print("Por favor instale o Claude Code")
 except ProcessError as e:
-    print(f"Process failed with exit code: {e.exit_code}")
+    print(f"Processo falhou com código de saída: {e.exit_code}")
 except CLIJSONDecodeError as e:
-    print(f"Failed to parse response: {e}")
+    print(f"Falha ao analisar resposta: {e}")
 ```
 
-See [src/claude_code_sdk/_errors.py](src/claude_code_sdk/_errors.py) for all error types.
+Veja [src/claude_code_sdk/_errors.py](src/claude_code_sdk/_errors.py) para todos os tipos de erro.
 
-## Available Tools
+## Ferramentas Disponíveis
 
-See the [Claude Code documentation](https://docs.anthropic.com/en/docs/claude-code/settings#tools-available-to-claude) for a complete list of available tools.
+Veja a [documentação do Claude Code](https://docs.anthropic.com/en/docs/claude-code/settings#tools-available-to-claude) para uma lista completa de ferramentas disponíveis.
 
-## Examples
+## Exemplos
 
-See [examples/quick_start.py](examples/quick_start.py) for a complete working example.
+Veja [examples/quick_start.py](examples/quick_start.py) para um exemplo completo e funcional.
 
-See [examples/streaming_mode.py](examples/streaming_mode.py) for comprehensive examples involving `ClaudeSDKClient`. You can even run interactive examples in IPython from [examples/streaming_mode_ipython.py](examples/streaming_mode_ipython.py).
+Veja [examples/streaming_mode.py](examples/streaming_mode.py) para exemplos abrangentes envolvendo `ClaudeSDKClient`. Você pode até executar exemplos interativos no IPython a partir de [examples/streaming_mode_ipython.py](examples/streaming_mode_ipython.py).
 
-## License
+## Licença
 
 MIT
